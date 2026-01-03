@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Chat Interface</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #1a2a6c);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(to right, #4b6cb7, #182848);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .chat-container {
+            padding: 20px;
+            height: 400px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 15px;
+            margin-bottom: 15px;
+            border-radius: 18px;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .user-message {
+            background: linear-gradient(to right, #3498db, #2980b9);
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 5px;
+        }
+
+        .assistant-message {
+            background: linear-gradient(to right, #2ecc71, #27ae60);
+            color: white;
+            margin-right: auto;
+            border-bottom-left-radius: 5px;
+        }
+
+        .error-message {
+            background: linear-gradient(to right, #e74c3c, #c0392b);
+            color: white;
+            margin-right: auto;
+            border-bottom-left-radius: 5px;
+        }
+
+        .message-header {
+            font-weight: bold;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+        }
+
+        .message-header i {
+            margin-right: 8px;
+        }
+
+        .input-container {
+            display: flex;
+            padding: 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+        }
+
+        #message-input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 25px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        #message-input:focus {
+            border-color: #3498db;
+        }
+
+        #send-button {
+            background: linear-gradient(to right, #3498db, #2980b9);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            padding: 0 30px;
+            margin-left: 10px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        #send-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(52, 152, 219, 0.4);
+        }
+
+        #send-button:active {
+            transform: translateY(0);
+        }
+
+        .typing-indicator {
+            display: none;
+            padding: 10px 15px;
+            margin-bottom: 15px;
+            background: #f1f1f1;
+            border-radius: 18px;
+            text-align: center;
+            margin-right: auto;
+            border-bottom-left-radius: 5px;
+        }
+
+        .typing-indicator span {
+            height: 10px;
+            width: 10px;
+            background: #3498db;
+            border-radius: 50%;
+            display: inline-block;
+            margin: 0 2px;
+            animation: bounce 1.5s infinite;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .timestamp {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            margin-top: 5px;
+            text-align: right;
+        }
+
+        .thinking-section {
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .thinking-header {
+            padding: 8px 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            user-select: none;
+        }
+
+        .thinking-header:hover {
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .thinking-header i {
+            transition: transform 0.2s;
+        }
+
+        .thinking-header.collapsed i {
+            transform: rotate(-90deg);
+        }
+
+        .thinking-content {
+            padding: 10px 12px;
+            font-size: 0.9rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .thinking-content.hidden {
+            display: none;
+        }
+
+        .welcome-message {
+            text-align: center;
+            padding: 20px;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+
+        .controls {
+            padding: 15px 20px;
+            background: #f1f1f1;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-weight: bold;
+            color: #333;
+        }
+
+        #temperature-slider {
+            width: 200px;
+        }
+
+        #temperature-value {
+            min-width: 40px;
+            text-align: center;
+            font-weight: bold;
+            color: #2980b9;
+        }
+
+        .clear-history-button {
+            background: linear-gradient(to right, #e67e22, #d35400);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .clear-history-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(230, 126, 34, 0.4);
+        }
+
+        .image-upload-section {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        .upload-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        #image-upload-input {
+            display: none;
+        }
+
+        .upload-button {
+            background: linear-gradient(to right, #9b59b6, #8e44ad);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .upload-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(155, 89, 182, 0.4);
+        }
+
+        .upload-button:active {
+            transform: translateY(0);
+        }
+
+        .clear-images-button {
+            background: linear-gradient(to right, #e74c3c, #c0392b);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .clear-images-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(231, 76, 60, 0.4);
+        }
+
+        .clear-images-button.visible {
+            display: flex;
+        }
+
+        .image-thumbnails {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .thumbnail-container {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid #ddd;
+            background: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .thumbnail-container:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .thumbnail-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .thumbnail-remove {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background: rgba(231, 76, 60, 0.9);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background 0.2s;
+            z-index: 10;
+        }
+
+        .thumbnail-remove:hover {
+            background: rgba(192, 57, 43, 1);
+        }
+
+        .thumbnail-index {
+            position: absolute;
+            bottom: 4px;
+            left: 4px;
+            background: rgba(52, 152, 219, 0.9);
+            color: white;
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+
+        .image-count-badge {
+            background: linear-gradient(to right, #9b59b6, #8e44ad);
+            color: white;
+            border-radius: 12px;
+            padding: 4px 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+            }
+
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .message {
+                max-width: 90%;
+            }
+
+            .input-container {
+                flex-direction: column;
+            }
+
+            #send-button {
+                margin-left: 0;
+                margin-top: 10px;
+                padding: 15px;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .control-group {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-robot"></i> LLM Chat Interface</h1>
+            <p>Remote Chat with LLM</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="temperature-slider"><i class="fas fa-thermometer-half"></i> Temperature:</label>
+                <input type="range" id="temperature-slider" min="0" max="2" step="0.1" value="0.7">
+                <span id="temperature-value">0.7</span>
+            </div>
+            <button class="clear-history-button" id="clear-history-button">
+                <i class="fas fa-trash-alt"></i> Clear History
+            </button>
+        </div>
+
+        <div class="image-upload-section">
+            <div class="upload-controls">
+                <input type="file" id="image-upload-input" accept="image/*" multiple>
+                <button class="upload-button" id="upload-button">
+                    <i class="fas fa-image"></i> Add Images
+                </button>
+                <button class="clear-images-button" id="clear-images-button">
+                    <i class="fas fa-trash"></i> Clear All
+                </button>
+                <span class="image-count-badge" id="image-count-badge" style="display: none;">
+                    <i class="fas fa-images"></i> <span id="image-count">0</span> image(s)
+                </span>
+            </div>
+            <div class="image-thumbnails" id="image-thumbnails"></div>
+        </div>
+
+        <div class="chat-container" id="chat-container">
+            <div class="welcome-message">
+                <p>Welcome to the LLM Chat Interface!</p>
+                <p>Start chatting with the connected LLM</p>
+            </div>
+        </div>
+
+        <div class="typing-indicator" id="typing-indicator">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+
+        <div class="input-container">
+            <input type="text" id="message-input" placeholder="Type your message here...">
+            <button id="send-button"><i class="fas fa-paper-plane"></i> Send</button>
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('chat-container');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        const typingIndicator = document.getElementById('typing-indicator');
+        const temperatureSlider = document.getElementById('temperature-slider');
+        const temperatureValue = document.getElementById('temperature-value');
+        const imageUploadInput = document.getElementById('image-upload-input');
+        const uploadButton = document.getElementById('upload-button');
+        const clearImagesButton = document.getElementById('clear-images-button');
+        const imageThumbnails = document.getElementById('image-thumbnails');
+        const imageCountBadge = document.getElementById('image-count-badge');
+        const imageCount = document.getElementById('image-count');
+        const clearHistoryButton = document.getElementById('clear-history-button');
+
+        // Store uploaded images as base64
+        let uploadedImages = [];
+
+        // Update temperature value display
+        temperatureSlider.addEventListener('input', function() {
+            temperatureValue.textContent = this.value;
+        });
+
+        // Handle upload button click
+        uploadButton.addEventListener('click', function() {
+            imageUploadInput.click();
+        });
+
+        // Handle file selection
+        imageUploadInput.addEventListener('change', async function(e) {
+            const files = Array.from(e.target.files);
+
+            for (const file of files) {
+                if (file.type.startsWith('image/')) {
+                    const base64 = await fileToBase64(file);
+                    uploadedImages.push({
+                        base64: base64,
+                        name: file.name,
+                        type: file.type
+                    });
+                }
+            }
+
+            updateThumbnails();
+            imageUploadInput.value = ''; // Reset input
+        });
+
+        // Convert file to base64
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    // Extract just the base64 part (remove data:image/...;base64, prefix)
+                    const base64 = reader.result.split(',')[1];
+                    resolve(base64);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Update thumbnail display
+        function updateThumbnails() {
+            imageThumbnails.innerHTML = '';
+
+            uploadedImages.forEach((image, index) => {
+                const thumbnailDiv = document.createElement('div');
+                thumbnailDiv.className = 'thumbnail-container';
+
+                const img = document.createElement('img');
+                img.src = `data:${image.type};base64,${image.base64}`;
+                img.alt = image.name;
+
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'thumbnail-remove';
+                removeBtn.innerHTML = '&times;';
+                removeBtn.onclick = () => removeImage(index);
+
+                const indexBadge = document.createElement('div');
+                indexBadge.className = 'thumbnail-index';
+                indexBadge.textContent = `#${index + 1}`;
+
+                thumbnailDiv.appendChild(img);
+                thumbnailDiv.appendChild(removeBtn);
+                thumbnailDiv.appendChild(indexBadge);
+                imageThumbnails.appendChild(thumbnailDiv);
+            });
+
+            // Update UI state
+            if (uploadedImages.length > 0) {
+                clearImagesButton.classList.add('visible');
+                imageCountBadge.style.display = 'inline-block';
+                imageCount.textContent = uploadedImages.length;
+            } else {
+                clearImagesButton.classList.remove('visible');
+                imageCountBadge.style.display = 'none';
+            }
+        }
+
+        // Remove specific image
+        function removeImage(index) {
+            uploadedImages.splice(index, 1);
+            updateThumbnails();
+        }
+
+        // Clear all images
+        clearImagesButton.addEventListener('click', function() {
+            uploadedImages = [];
+            updateThumbnails();
+        });
+
+        // Clear history button
+        clearHistoryButton.addEventListener('click', async function() {
+            try {
+                const response = await fetch('/clear-history', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    // Clear the chat display
+                    chatContainer.innerHTML = `
+                        <div class="welcome-message">
+                            <p>Welcome to the LLM Chat Interface!</p>
+                            <p>Conversation history cleared. Start a new chat!</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error clearing history:', error);
+            }
+        });
+
+        // Function to add a message to the chat
+        function addMessage(role, content, thinking = null) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message');
+
+            if (role === 'user') {
+                messageDiv.classList.add('user-message');
+            } else if (role === 'assistant') {
+                messageDiv.classList.add('assistant-message');
+            } else {
+                messageDiv.classList.add('error-message');
+            }
+
+            const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            const displayName = role === 'user' ? 'You' : role === 'assistant' ? 'Assistant' : 'Error';
+            const icon = role === 'user' ? 'fa-user' : role === 'assistant' ? 'fa-robot' : 'fa-exclamation-triangle';
+
+            // Build thinking section if present
+            let thinkingHtml = '';
+            if (thinking) {
+                const thinkingId = 'thinking-' + Date.now();
+                thinkingHtml = `
+                    <div class="thinking-section">
+                        <div class="thinking-header" onclick="toggleThinking('${thinkingId}')">
+                            <i class="fas fa-chevron-down"></i>
+                            <i class="fas fa-brain"></i> Thinking Process
+                        </div>
+                        <div class="thinking-content" id="${thinkingId}">${escapeHtml(thinking)}</div>
+                    </div>
+                `;
+            }
+
+            messageDiv.innerHTML = `
+                <div class="message-header">
+                    <i class="fas ${icon}"></i>
+                    ${displayName}
+                </div>
+                ${thinkingHtml}
+                <div class="message-content">${content}</div>
+                <div class="timestamp">${timestamp}</div>
+            `;
+
+            // Remove welcome message if it exists
+            const welcomeMessage = chatContainer.querySelector('.welcome-message');
+            if (welcomeMessage) {
+                chatContainer.removeChild(welcomeMessage);
+            }
+
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // Toggle thinking section visibility
+        function toggleThinking(id) {
+            const content = document.getElementById(id);
+            const header = content.previousElementSibling;
+            content.classList.toggle('hidden');
+            header.classList.toggle('collapsed');
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Function to show typing indicator
+        function showTyping() {
+            typingIndicator.style.display = 'block';
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // Function to hide typing indicator
+        function hideTyping() {
+            typingIndicator.style.display = 'none';
+        }
+
+        // Function to send message
+        async function sendMessage() {
+            const message = messageInput.value.trim();
+            const temperature = parseFloat(temperatureSlider.value);
+            if (!message) return;
+
+            // Prepare images to send
+            const imagesToSend = uploadedImages.map(img => ({
+                base64: img.base64,
+                type: img.type
+            }));
+
+            // Add user message to chat (with image indicator if images are included)
+            let displayMessage = message;
+            if (imagesToSend.length > 0) {
+                displayMessage += ` <span style="color: #9b59b6; font-weight: bold;">[${imagesToSend.length} image(s) attached]</span>`;
+            }
+            addMessage('user', displayMessage);
+            messageInput.value = '';
+
+            // Show typing indicator
+            showTyping();
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        temperature: temperature,
+                        images: imagesToSend
+                    })
+                });
+
+                const result = await response.json();
+
+                // Hide typing indicator
+                hideTyping();
+
+                // Add assistant response to chat (with thinking if present)
+                addMessage(result.sender, result.message, result.thinking || null);
+
+                // Clear images after successful send
+                if (imagesToSend.length > 0) {
+                    uploadedImages = [];
+                    updateThumbnails();
+                }
+            } catch (error) {
+                // Hide typing indicator
+                hideTyping();
+
+                // Add error message to chat
+                addMessage('error', 'Failed to connect to the LLM server. Please check that it is running.');
+            }
+        }
+
+        // Event listeners
+        sendButton.addEventListener('click', sendMessage);
+
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Focus input on load
+        messageInput.focus();
+    </script>
+</body>
+</html>
